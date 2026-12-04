@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}区间 {{ chrom }}:{{ start }}-{{ end }}{% endblock %}
+{% block content %}
+<div class="breadcrumb"><a href="{{ url_for('index') }}">Genes</a> › Region</div>
+<h1 class="page">区间: Chr{{ chrom }}:{{ '{:,}'.format(start) }}–{{ '{:,}'.format(end) }}</h1>
+<p class="muted">跨度 {{ '{:,}'.format(region_len) }} bp ·
+   命中 {{ results|length }}{% if truncated %}+{% endif %} 个基因
+   （与区间有重叠即计入）</p>
+
+<form class="bigsearch" action="{{ url_for('region_page') }}" method="get"
+      style="margin:14px 0">
+  <input type="text" name="chrom" value="{{ chrom }}" placeholder="chr"
+         style="max-width:90px">
+  <input type="text" name="start" value="{{ start }}" placeholder="start">
+  <input type="text" name="end" value="{{ end }}" placeholder="end">
+  <button type="submit">Go</button>
+</form>
+
+<div class="panel">
+  <h2>区间内基因</h2>
+  <div class="body">
+    {% if not results %}
+      <p class="muted">该区间没有注释基因。</p>
+    {% else %}
+    <table class="data">
+      <tr><th>Gene ID</th><th>位置 (Chr{{ chrom }})</th><th>链</th>
+          <th>长度 (bp)</th><th>注释 Description</th></tr>
+      {% for r in results %}
+      <tr>
+        <td><a href="{{ url_for('gene_page', gene_id=r.gene_id) }}">
+            {{ r.gene_id }}</a></td>
+        <td>{{ '{:,}'.format(r.start) }}–{{ '{:,}'.format(r.end) }}</td>
+        <td>{{ r.strand }}</td>
+        <td>{{ '{:,}'.format(r.end - r.start + 1) }}</td>
+        <td>{{ r.note or '—' }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% if truncated %}
+      <p class="muted">基因过多，仅显示前 {{ results|length }} 个，
+         请缩小区间。</p>
+    {% endif %}
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

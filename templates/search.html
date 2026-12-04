@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}搜索 {{ q }}{% endblock %}
+{% block content %}
+<h1 class="page">搜索结果: “{{ q }}”</h1>
+<div class="panel">
+  <div class="body">
+    {% if not results %}
+      <p>没有匹配的基因。请检查 ID 格式，例如 <code>Glyma.01G000100</code>。</p>
+    {% elif results|length > 50 %}
+      <p>匹配过多（前 50 条），请精确到 6 位编号。</p>
+      {% set results = results[:50] %}
+    {% endif %}
+    {% if results %}
+    <table class="data">
+      <tr><th>Gene ID</th><th>位置</th><th>链</th><th>描述</th></tr>
+      {% for r in results %}
+      <tr>
+        <td><a href="{{ url_for('gene_page', gene_id=r.gene_id) }}">{{ r.gene_id }}</a></td>
+        <td>Chr{{ r.chrom }}:{{ '{:,}'.format(r.start) }}–{{ '{:,}'.format(r.end) }}</td>
+        <td>{{ r.strand }}</td>
+        <td>{{ r.note or '—' }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

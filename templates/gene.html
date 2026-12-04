@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+{% block title %}{{ g.gene_id }}{% endblock %}
+{% block content %}
+<div class="breadcrumb"><a href="{{ url_for('index') }}">Genes</a> › {{ g.gene_id }}</div>
+<h1 class="page">Gene: {{ g.gene_id }}</h1>
+<p class="muted">{{ g.note or 'No description' }}</p>
+
+<div id="tabs">
+  <button class="tab on" data-t="t-sum">Summary</button>
+  <button class="tab" data-t="t-model">Gene Model &amp; Transcripts</button>
+  <button class="tab" data-t="t-dom">Domains</button>
+  <button class="tab" data-t="t-go">GO</button>
+  <button class="tab" data-t="t-seq">Sequences</button>
+  <button class="tab" data-t="t-reg">Regulation</button>
+  <button class="tab dim" disabled>Expression</button>
+  <button class="tab dim" disabled>Orthologs</button>
+</div>
+
+<!-- ============ Summary ============ -->
+<div class="panel tabbox" id="t-sum">
+  <h2>Gene Information</h2>
+  <div class="body">
+    <table class="data">
+      <tr><td class="k">Locus</td><td>{{ g.gene_id }}</td></tr>
+      <tr><td class="k"> Chromosome / Contig</td><td>Chr{{ g.chrom }}</td></tr>
+      <tr><td class="k">Coordinates</td>
+          <td>{{ '{:,}'.format(g.start) }} – {{ '{:,}'.format(g.end) }}
+              ({{ g.strand }} strand, {{ '{:,}'.format(g.end - g.start + 1) }} bp)</td></tr>
+      <tr><td class="k">Annotation</td><td>{{ version }} (Phytozome v13)</td></tr>
+      <tr><td class="k">Ancestor ID</td><td>{{ g.ancestor or '—' }}</td></tr>
+      <tr><td class="k">Description</td><td>{{ g.note or '—' }}</td></tr>
+      <tr><td class="k"># of Transcripts</td><td>{{ g.transcripts|length }}</td></tr>
+      <tr><td class="k">Gene Family / Domains</td>
+          <td>{% for d in g.domain_detail[:12] %}
+              <a class="tag" href="{{ d.link }}" target="_blank"
+                 title="{{ d.desc or d.db ~ ':' ~ d.acc }}">{{ d.db }}:{{ d.acc }}</a>
+              {% endfor %}{% if not g.domain_detail %}—{% endif %}</td></tr>
+      <tr><td class="k">GO Terms</td>
+          <td>{% for x in g.go_detail[:12] %}
+              <a class="tag" href="{{ x.link }}" target="_blank">{{ x.acc }}</a>
+              {% endfor %}{% if not g.go_detail %}—{% endif %}</td></tr>
+    </table>
+  </div>
+</div>
+
+<!-- ============ Gene model ============ -->
+<div class="tabbox hidden" id="t-model">
+<div class="panel">
+  <h2>Gene Model</h2>
+  <div class="body svgbox">{{ svg|safe }}</div>
+</div>
+<div class="panel" style="display:block">
+    <h2>Transcript Models</h2>
+    <div class="body">
+      <table class="data">
+        <tr><th>Transcript</th><th>Type</th><th>Location</th><th>Strand</th>
+            <th>Exons</th><th>Introns</th><th>Promoter (bp)</th>
+            <th>CDS (nt)</th><th>Protein (aa)</th></tr>
+        {% for tx in g.transcripts %}
+        <tr>
+          <td><code>{{ tx.tx_id }}</code>
+              {% if tx.longest %}<span class="tag longest">longest</span>{% endif %}</td>
+          <td>mRNA</td>
+          <td>Chr{{ tx.chrom }}:{{ '{:,}'.format(tx.start) }}–{{ '{:,}'.format(tx.end) }}</td>
+          <td>{{ tx.strand }}</td>
+          <td>{{ tx.n_exons }}</td>
+          <td>{{ tx.introns|length if tx.introns is not none else '—' }}</td>
+          <td>{{ '{:,}'.format(tx.promoter.length) if tx.promoter else '—' }}</td>
+          <td>{{ tx.cds_len }}</td>
+          <td>{{ tx.prot_len }}</td>
+        </tr>
+        {% endfor %}
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ============ Domains ============ -->
+<div class="panel tabbox hidden" id="t-dom">
+  <h2>Protein Families &amp; Domains</h2>
+  <div class="body">
+    {% if g.domain_detail %}
+    <table class="data">
+      <tr><th>Database</th><th>Accession</th><th>描述 Description</th><th>Link</th></tr>
+      {% for d in g.domain_detail %}
+      <tr><td>{{ d.db }}</td><td>{{ d.acc }}</td>
+          <td>{{ d.desc or '—' }}</td>
+          <td><a href="{{ d.link }}" target="_blank">↗ 查看</a></td></tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="muted">该基因无结构域注释。</p>{% endif %}
+  </div>
+</div>
+
+<!-- ============ GO ============ -->
+<div class="panel tabbox hidden" id="t-go">
+  <h2>Gene Ontology</h2>
+  <div class="body">
+    {% if g.go_detail %}
+    <table class="data">
+      <tr><th>GO ID</th><th>Term (来自注释描述)</th><th>Link</th></tr>
+      {% for x in g.go_detail %}
+      <tr><td>{{ x.acc }}</td><td>{{ x.name or '—' }}</td>
+          <td><a href="{{ x.link }}" target="_blank">QuickGO ↗</a></td></tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="muted">该基因无 GO 注释。</p>{% endif %}
+  </div>
+</div>
+
+<!-- ============ Sequences ============ -->
+<div class="panel tabbox hidden" id="t-seq">
+  <h2>Sequence Info</h2>
+  <div class="body">
+    <label class="muted">转录本 Transcript:</label>
+    <select id="txsel">
+      {% for tx in g.transcripts %}
+      <option value="{{ tx.tx_id }}" {% if tx.longest %}selected{% endif %}>
+        {{ tx.tx_id }}{% if tx.longest %} (longest){% endif %}
+        — protein {{ tx.prot_len }} aa</option>
+      {% endfor %}
+    </select>
+    <span id="sv-status" class="muted"></span>
+    <div class="legend">
+      <span><i class="sw sw-cds"></i>CDS / 外显子编码段</span>
+      <span><i class="sw sw-utr5"></i>5′UTR</span>
+      <span><i class="sw sw-utr3"></i>3′UTR</span>
+      <span><i class="sw sw-intron"></i>Intron</span>
+      <span><i class="sw sw-prom"></i>Promoter (−2 kb)</span>
+    </div>
+  </div>
+  <div class="body" id="seqview"><span class="muted">加载中…</span></div>
+</div>
+
+<!-- ============ Regulation ============ -->
+{% macro grn_table(rows, label) %}
+<div class="panel">
+  <h2>{{ label }} <small class="muted">({{ rows|length }}{% if rows|length >= 300 %}+{% endif %})</small></h2>
+  <div class="body">
+    {% if rows %}
+    <table class="data">
+      <tr><th>Gene ID</th><th>Location</th><th>Description</th>
+          <th>GENIE3</th><th>PCC</th><th>AtDAP</th><th>SoyDAP</th><th>Weight</th></tr>
+      {% for r in rows %}
+      <tr>
+        <td><a href="{{ url_for('gene_page', gene_id=r.gene_id) }}">{{ r.gene_id }}</a></td>
+        <td>{% if r.chrom %}Chr{{ r.chrom }}:{{ '{:,}'.format(r.start) }}–{{ '{:,}'.format(r.end) }}{{ r.strand }}{% else %}—{% endif %}</td>
+        <td>{{ r.note or '—' }}</td>
+        <td>{{ '%.3f'|format(r.genie3) if r.genie3 else '—' }}</td>
+        <td>{{ '%.3f'|format(r.pcc) if r.pcc else '—' }}</td>
+        <td>{% if r.atdap %}✓{% else %}—{% endif %}</td>
+        <td>{% if r.soydap %}✓{% else %}—{% endif %}</td>
+        <td><b>{{ '%.2f'|format(r.weight) }}</b></td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="muted">No data.</p>{% endif %}
+  </div>
+</div>
+{% endmacro %}
+
+<div class="tabbox hidden" id="t-reg">
+  {% if grn and (grn.up_total or grn.down_total) %}
+    {{ grn_table(grn.upstream, "Upstream — candidate transcription factors") }}
+    {{ grn_table(grn.downstream, "Downstream — targets of this gene") }}
+  {% else %}
+  <div class="panel"><div class="body">
+    <p class="muted">No upstream/downstream records for this gene in the
+       DAP-seq network (or GRN not imported:
+       <code>python3 scripts/import_grn.py</code>).</p>
+  </div></div>
+  {% endif %}
+</div>
+
+<script>
+(function () {
+  const GID = "{{ g.gene_id }}";
+  const sel = document.getElementById("txsel");
+  const box = document.getElementById("seqview");
+  const st  = document.getElementById("sv-status");
+
+  function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+
+  function block(title, coord, seq, inner) {
+    return `<h3 class="sv-t">${title} <small class="muted">${coord} · ${
+      seq.length.toLocaleString()} bp</small></h3>
+      <div class="seqbox scroll">${inner ?? esc(seq)}</div>`;
+  }
+
+  function coloredSegs(segs) {
+    // 连续片段整体包 span，避免逐字符标签
+    return segs.map(s =>
+      `<span class="seg seg-${s.cls}" title="${s.cls} ${s.start}-${s.end} (${
+        s.seq.length.toLocaleString()} bp)">${esc(s.seq)}</span>`).join("");
+  }
+
+  async function load(tx) {
+    st.textContent = "加载中…";
+    try {
+      const r = await fetch(`/api/seqview/${GID}?tx=${encodeURIComponent(tx)}`);
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const d = await r.json();
+      st.textContent = `Chr${d.chrom}:${d.span[0].toLocaleString()}-${
+        d.span[1].toLocaleString()} (${d.strand}) · 转录方向 5′→3′`;
+      const pr = d.promoter;
+      const prCoord = pr.seq
+        ? `Chr${d.chrom}:${pr.start}-${pr.end}${d.strand}, 上游${
+            d.strand === "-" ? "" : ""}转录起始 ${pr.seq.length.toLocaleString()} bp`
+        : "染色体末端，无启动子区间";
+      box.innerHTML =
+        block("① 基因组序列 Genomic（含内含子）",
+              `Chr${d.chrom}:${d.span[0]}-${d.span[1]}${d.strand}`,
+              d.segments.map(s => s.seq).join(""),
+              coloredSegs(d.segments)) +
+        block("② 启动子 Promoter（−2 kb）", prCoord, pr.seq) +
+        block("③ CDS 序列", "编码区拼接", d.cds) +
+        block("④ 蛋白序列 Protein", `${d.protein.length} aa`, d.protein);
+    } catch (e) {
+      box.innerHTML = `<span style="color:#b33">加载失败: ${e.message}</span>`;
+      st.textContent = "";
+    }
+  }
+
+  sel.addEventListener("change", () => load(sel.value));
+  load(sel.value);   // 进页面即预载最长转录本
+})();
+</script>
+
+<script>
+document.querySelectorAll("#tabs .tab[data-t]").forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll("#tabs .tab").forEach(x => x.classList.remove("on"));
+    document.querySelectorAll(".tabbox").forEach(x => x.classList.add("hidden"));
+    b.classList.add("on");
+    document.getElementById(b.dataset.t).classList.remove("hidden");
+  };
+});
+</script>
+{% endblock %}

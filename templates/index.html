@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}首页{% endblock %}
+{% block content %}
+<div class="hero">
+  <h1>大豆基因组数据检索</h1>
+  <p>Glycine max (Williams 82) · 注释版本 {{ meta.get('annot_version','') }} ·
+     共 {{ '{:,}'.format(n_genes) }} 个基因</p>
+  <form class="bigsearch" action="{{ url_for('search') }}" method="get">
+    <input type="text" name="q" autofocus
+           placeholder="基因 ID (Glyma.01G000100) 或区间 (1:27000-70000)">
+    <button type="submit">Search</button>
+  </form>
+  <div class="examples">
+    试试:
+    <a href="{{ url_for('gene_page', gene_id='Glyma.01G000100') }}">Glyma.01G000100</a> ·
+    <a href="{{ url_for('gene_page', gene_id='Glyma.06G078700') }}">Glyma.06G078700 (oleosin 1)</a> ·
+    <a href="{{ url_for('region_page', chrom='6', start=6051000, end=6053000) }}">Chr6:6,051,000–6,053,000</a>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>数据接口 (供程序调用)</h2>
+  <div class="body">
+    <table class="data">
+      <tr><td class="k">基因 JSON</td><td><code>/api/gene/&lt;gene_id&gt;</code></td></tr>
+      <tr><td class="k">序列视图 JSON</td>
+          <td><code>/api/seqview/&lt;gene_id&gt;?tx=&lt;tx_id&gt;</code></td></tr>
+      <tr><td class="k">区间查询</td>
+          <td><code>/region?chrom=1&amp;start=27000&amp;end=70000</code> ·
+              <code>/api/region</code> (JSON)</td></tr>
+    </table>
+    <p class="muted">后续模块 (表达量 / 变异 / 单倍型) 将以新表形式并入同一 sqlite 库。</p>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}GlymaDB{% endblock %} · 大豆基因组数据</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header id="topbar">
+  <div class="wrap">
+    <a class="brand" href="{{ url_for('index') }}">
+      <span class="logo">G</span>
+      <span class="brand-text">
+        <b>GlymaDB</b><small>Glycine max Wm82.a4.v1 Genome Data</small>
+      </span>
+    </a>
+    <form class="topsearch" action="{{ url_for('search') }}" method="get">
+      <input type="text" name="q"
+             placeholder="基因 ID 或区间, 如 Glyma.01G000100 / 1:27000-70000"
+             value="{{ q or '' }}">
+      <button type="submit">Search</button>
+    </form>
+    <nav>
+      <a href="{{ url_for('index') }}">Genes</a>
+      <a href="#" class="dim" title="待添加">Expression</a>
+      <a href="#" class="dim" title="待添加">Variants</a>
+      <a href="#" class="dim" title="待添加">Orthologs</a>
+      <a href="{{ url_for('blast') }}">BLAST</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+{% block content %}{% endblock %}
+</main>
+
+<footer>
+  <div class="wrap">
+    GlymaDB · 本地大豆基因组数据服务 · 注释版本 Wm82.a4.v1 ·
+    数据源 Phytozome (JGI)
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}BLAST{% endblock %}
+{% block content %}
+<h1 class="page">BLAST — 本地相似性搜索</h1>
+<p class="muted">调用本机 blast+ 比对大豆基因组 (blastn) 或蛋白组 (blastp/blastx)。
+   数据库: Wm82.a4.v1。</p>
+
+<div class="panel">
+  <div class="body">
+    <form method="post" action="{{ url_for('blast') }}">
+      <table class="data" style="width:auto">
+        <tr><td class="k">Program</td>
+            <td><select name="program">
+              {% for p in ["blastn","blastp","blastx"] %}
+              <option value="{{ p }}" {% if form.program==p %}selected{% endif %}>{{ p }}</option>
+              {% endfor %}
+            </select>
+            <span class="muted">blastn→基因组 nt · blastp/blastx→蛋白 nr</span></td></tr>
+        <tr><td class="k">Sequence</td>
+            <td><textarea name="sequence" rows="8" style="width:640px;
+                font-family:ui-monospace,Consolas,monospace"
+                placeholder="粘贴 FASTA 或纯序列 (>=10 bp/aa)">{{ form.sequence }}</textarea></td></tr>
+        <tr><td class="k">E-value</td>
+            <td><input type="text" name="evalue" value="{{ form.evalue }}" size="10"></td></tr>
+        <tr><td class="k">Max hits</td>
+            <td><input type="text" name="max_hits" value="{{ form.max_hits }}" size="6"></td></tr>
+        <tr><td></td><td><button type="submit" class="btn">BLAST</button></td></tr>
+      </table>
+    </form>
+  </div>
+</div>
+
+{% if result %}
+  {% if result.error %}
+    <div class="panel"><div class="body" style="color:#b33">
+      搜索失败: {{ result.error }}</div></div>
+  {% elif not result.rows %}
+    <div class="panel"><div class="body muted">
+      无显著命中（可放宽 E-value 或增加 Max hits）。</div></div>
+  {% else %}
+  <div class="panel">
+    <h2>Sequences producing significant alignments
+        <small class="muted">({{ result.rows|length }} / {{ result.n }} hits)</small></h2>
+    <div class="body">
+      <table class="data">
+        <tr><th style="width:440px">Alignment</th><th>Gene ID</th><th>Subject</th>
+            <th>Description</th><th>Score</th><th>E-value</th>
+            <th>Identity</th><th>Aln len</th><th>Query cov.</th></tr>
+        {% for r in result.rows %}
+        <tr>
+          <td>{{ hit_svg(r)|safe }}</td>
+          <td>
+            {% if r.main_gene %}
+              <a href="{{ url_for('gene_page', gene_id=r.main_gene) }}">{{ r.main_gene }}</a>
+            {% else %}—{% endif %}
+            {% if result.prog == 'blastn' and r.genes|length > 1 %}
+              <details style="display:inline-block">
+                <summary class="muted" style="display:inline">+{{ r.genes|length - 1 }}</summary>
+                {% for gg in r.genes %}
+                  <a href="{{ url_for('gene_page', gene_id=gg.gene_id) }}">{{ gg.gene_id }}</a><br>
+                {% endfor %}
+              </details>
+            {% endif %}
+          </td>
+          <td><code>{{ r.sseqid }}</code></td>
+          <td>{{ r.desc }}</td>
+          <td><b>{{ '%.1f'|format(r.bitscore) }}</b></td>
+          <td>{{ '%.1e'|format(r.evalue) if r.evalue >= 1e-180 else '0' }}</td>
+          <td>{{ '%.1f'|format(r.pident) }}%</td>
+          <td>{{ r.alen }}</td>
+          <td>{{ '%.0f'|format(100 * (r.qend - r.qstart + 1) / r.qlen) }}%</td>
+        </tr>
+        {% endfor %}
+      </table>
+      <p class="muted">Query 长度 {{ '{:,}'.format(result.qlen) }}。
+         blastn 的 Gene ID 为命中区间重叠到的注释基因。</p>
+    </div>
+  </div>
+  {% endif %}
+{% endif %}
+{% endblock %}

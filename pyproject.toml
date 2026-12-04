@@ -1,0 +1,9 @@
+[project]
+name = "glymadb"
+version = "1.0.0"
+description = "Soybean (Glycine max Wm82.a4.v1) genome data web service, Phytozome-style"
+requires-python = ">=3.11"
+dependencies = ["Flask>=3.0,<4"]
+
+[project.scripts]
+glymadb = "app:main"
