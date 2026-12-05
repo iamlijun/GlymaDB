@@ -41,6 +41,9 @@ python3 scripts/import_grn.py
 # 5) 构建 BLAST 本地库 (14 s, 需 blast+; 增量, 可用 --rebuild-nt/--rebuild-nr)
 python3 scripts/build_blast_dbs.py
 
+# 5b) 导入 SoyOD eFP 表达谱 (3 s; 源文件在 ../soyod_efp_crawler/)
+python3 scripts/import_expr.py
+
 # 6) 启动服务
 python3 app.py             # -> http://127.0.0.1:5050
 ```
@@ -73,11 +76,12 @@ SOY_BLOCK="10.0.0.0/8,172.16.0.0/12,203.0.113.0/24" python3 app.py
 | `/search?q=Glyma.01G000100`                     | 基因：大小写、`.Wm82.a4.v1` 后缀、编号模糊均可                            |
 | `/search?q=1:27000-70000`                       | 区间形式自动识别，跳转区间页                                            |
 | `/region?chrom=1&start=27000&end=70000`         | 区间内基因列表（ID 可点击进详情）                                        |
-| `/gene/<id>`                                    | 基因报告页：Summary / Gene Model / Domains / GO / Sequence Info |
+| `/gene/<id>`                                    | 基因报告页：Summary / Gene Model / Domains / GO / Sequence Info / Regulation / Expression |
 | `/blast`                                        | BLAST 搜索页 (GET 表单 / POST 运行)                              |
 | `/api/gene/<id>`                                | JSON（转录本含 exons/introns/promoter 结构 + 序列），供程序调用           |
 | `/api/seqview/<id>?tx=<tx_id>`                  | 序列视图 JSON：着色片段 + 启动子 + CDS + 蛋白                           |
 | `/api/grn/<id>`                                 | 调控网络 JSON（上游 TF / 下游靶基因，含注释与证据分）                          |
+| `/api/expr/<id>`                                | 表达谱 JSON（28 组织 FPKM + 大类/配色/排序）                             |
 | `/api/region?chrom=6&start=6051000&end=6053000` | 区间查基因（基因组浏览器预留）                                           |
 | `/download/tx/<tx_id>/<kind>.fa`                | kind = `cds` / `protein` / `genomic` / `promoter`         |
 | `/download/gene/<id>/genomic.fa`                | 基因区间基因组序列                                                 |
@@ -110,6 +114,8 @@ SOY_BLOCK="10.0.0.0/8,172.16.0.0/12,203.0.113.0/24" python3 app.py
 > | **`domain_names`** | 结构域登录号名称表 (acc, db, name)——**重建库时保留**，建库自动预载应用 |
 > | `chroms` | FASTA 字节索引 (offset/line_len/line_bytes)，仅建库与大区间兜底用 |
 > | **`grn_edges`** | DAP-seq 调控网络边表 (tf, target, genie3, pcc, atdap, soydap, weight…)，来自 `Genome/soybean_GRN.txt`，`scripts/import_grn.py` 增量导入 |
+| **`tissues`** | 表达谱组织定义 (28 个样品 → 10 大类: root/stem/leaf/leafbud/shoot_meristem/cotyledon/flo/pod/podseed/seed，含展示色与排序) |
+| **`expression`** | 基因×组织 FPKM 长表 (gene_id, tissue_id, fpkm)，NA 不入库 |
 > | `meta` | 注释版本、构建时间、GRN 统计等 |
 
 > **运行时自包含**：页面与 API 的全部序列均来自 db 内 BLOB（已用"禁用 .fna"

@@ -537,6 +537,41 @@ def gene_page(gene_id):
                            grn=grn)
 
 
+def load_expr(conn, gene_id: str):
+    """表达谱: 各组织 FPKM (按展示序), 附带组织定义。"""
+    try:
+        tissues = [dict(r) for r in conn.execute(
+            "SELECT id, name, grp, label, stage, color, ord FROM tissues "
+            "ORDER BY ord, id")]
+        if not tissues:
+            return None
+        vals = {r["tissue_id"]: r["fpkm"] for r in conn.execute(
+            "SELECT tissue_id, fpkm FROM expression WHERE gene_id = ?",
+            (gene_id,))}
+        if not vals:
+            return None
+        out = [{"id": t["id"], "name": t["name"], "grp": t["grp"],
+                "label": t["label"], "stage": t["stage"], "color": t["color"],
+                "fpkm": vals.get(t["id"])} for t in tissues]
+        return {"gene_id": gene_id, "tissues": out,
+                "max": max(vals.values()),
+                "sum": round(sum(vals.values()), 2)}
+    except sqlite3.OperationalError:     # tissues/expression 未导入
+        return None
+
+
+@app.route("/api/expr/<gene_id>")
+def api_expr(gene_id):
+    gene, _ = _gene_or_404(gene_id)
+    conn = _conn()
+    data = load_expr(conn, gene["gene_id"])
+    conn.close()
+    if data is None:
+        return jsonify({"gene_id": gene["gene_id"], "tissues": [],
+                        "message": "no expression data"}), 404
+    return jsonify(data)
+
+
 @app.route("/api/grn/<gene_id>")
 def api_grn(gene_id):
     gene, _ = _gene_or_404(gene_id)

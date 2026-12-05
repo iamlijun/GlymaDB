@@ -12,7 +12,7 @@
   <button class="tab" data-t="t-go">GO</button>
   <button class="tab" data-t="t-seq">Sequences</button>
   <button class="tab" data-t="t-reg">Regulation</button>
-  <button class="tab dim" disabled>Expression</button>
+  <button class="tab" data-t="t-expr">Expression</button>
   <button class="tab dim" disabled>Orthologs</button>
 </div>
 
@@ -171,6 +171,126 @@
   </div></div>
   {% endif %}
 </div>
+
+<!-- ============ Expression ============ -->
+<div class="tabbox hidden" id="t-expr">
+  <div class="panel">
+    <h2>Expression Profile <small class="muted">SoyOD eFP · FPKM ·
+        W82.a4</small></h2>
+    <div class="body" id="exprbox">
+      <span class="muted">加载中…</span>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const GID = "{{ g.gene_id }}";
+  let exprDone = false;
+  const tabBtn = document.querySelector('#tabs .tab[data-t="t-expr"]');
+
+  function mix(a, b, t) { return Math.round(a + (b - a) * t); }
+  function heat(v, mx) {              // 白 -> 深红, log 强度
+    const t = Math.log1p(v) / Math.log1p(mx);
+    return `rgb(${mix(255,183,t)},${mix(255,28,t)},${mix(255,43,t)})`;
+  }
+  function fmt(v) {
+    if (v === null || v === undefined) return "NA";
+    return v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2);
+  }
+
+  function barChart(d) {
+    const T = d.tissues, n = T.length;
+    const W = 980, H = 250, L = 52, R = 10, Tp = 34, B = 108;
+    const pw = W - L - R, ph = H - Tp - B;
+    const mx = Math.max(d.max, 1e-6);
+    const bw = Math.min(28, pw / n - 4);
+    let s = `<svg viewBox="0 0 ${W} ${H + 40}" font-family="Segoe UI,Arial" font-size="11">`;
+    // y 轴刻度
+    for (let i = 0; i <= 4; i++) {
+      const yv = mx * i / 4, y = Tp + ph - ph * i / 4;
+      s += `<line x1="${L}" y1="${y}" x2="${W - R}" y2="${y}" stroke="#eee"/>`
+         + `<text x="${L - 5}" y="${y + 3}" text-anchor="end" fill="#888">${fmt(yv)}</text>`;
+    }
+    s += `<text x="14" y="${Tp + ph / 2}" transform="rotate(-90 14 ${Tp + ph / 2})" fill="#666">FPKM</text>`;
+    T.forEach((t, i) => {
+      const cx = L + pw * (i + 0.5) / n;
+      if (t.fpkm !== null && t.fpkm !== undefined) {
+        const h = Math.max(ph * t.fpkm / mx, 1);
+        const y = Tp + ph - h;
+        s += `<rect x="${cx - bw / 2}" y="${y}" width="${bw}" height="${h}" fill="${t.color}" rx="2"><title>${t.label} ${t.stage > 0 ? t.stage : ""}: ${fmt(t.fpkm)} FPKM</title></rect>`;
+        s += `<text x="${cx}" y="${y - 3}" text-anchor="middle" fill="#555" font-size="9">${fmt(t.fpkm)}</text>`;
+      }
+      s += `<text x="${cx}" y="${Tp + ph + 8}" text-anchor="end" fill="${t.color}" transform="rotate(-48 ${cx} ${Tp + ph + 8})" font-size="10">${t.name}</text>`;
+    });
+    // 组织大类色带
+    let i = 0;
+    while (i < n) {
+      let j = i;
+      while (j + 1 < n && T[j + 1].grp === T[i].grp) j++;
+      const x1 = L + pw * i / n, x2 = L + pw * (j + 1) / n;
+      s += `<rect x="${x1}" y="${Tp - 20}" width="${x2 - x1 - 2}" height="14" fill="${T[i].color}" opacity="0.85" rx="3"/>`
+         + `<text x="${(x1 + x2) / 2}" y="${Tp - 9}" text-anchor="middle" fill="#fff" font-size="10" font-weight="600">${T[i].label}</text>`;
+      i = j + 1;
+    }
+    s += "</svg>";
+    return s;
+  }
+
+  function heatRow(d) {
+    const T = d.tissues, n = T.length;
+    const W = 980, cell = (W - 62) / n, H = 30;
+    let s = `<svg viewBox="0 0 ${W} ${H + 92}" font-family="Segoe UI,Arial" font-size="10">`;
+    let i = 0;
+    while (i < n) {
+      let j = i;
+      while (j + 1 < n && T[j + 1].grp === T[i].grp) j++;
+      s += `<rect x="${62 + cell * i}" y="2" width="${cell * (j - i + 1) - 1}" height="12" fill="${T[i].color}" rx="2"/>`;
+      i = j + 1;
+    }
+    T.forEach((t, k) => {
+      const x = 62 + cell * k;
+      const has = t.fpkm !== null && t.fpkm !== undefined;
+      const fill = has ? heat(t.fpkm, Math.max(d.max, 1e-6)) : "#f2f2f2";
+      s += `<rect x="${x}" y="${H - 22}" width="${cell - 1}" height="${H}" fill="${fill}" stroke="#e3e8e7"><title>${t.label} ${t.stage > 0 ? t.stage : ""}: ${fmt(t.fpkm)} FPKM</title></rect>`;
+      s += `<text x="${x + cell / 2}" y="${2 * H - 14}" text-anchor="end" fill="#555" transform="rotate(-52 ${x + cell / 2} ${2 * H - 14})">${t.name}</text>`;
+    });
+    s += `<text x="4" y="${H - 4}" fill="#666" font-size="11">FPKM</text>`;
+    // 色阶图例
+    for (let k = 0; k <= 10; k++) {
+      const v = (Math.exp(Math.log1p(Math.max(d.max, 1e-6)) * k / 10) - 1);
+      s += `<rect x="${62 + k * 16}" y="${H + 58}" width="15" height="9" fill="${heat(v, Math.max(d.max, 1e-6))}"/>`;
+    }
+    s += `<text x="230" y="${H + 66}" fill="#888">0 → ${fmt(d.max)} (log)</text>`;
+    s += "</svg>";
+    return s;
+  }
+
+  async function loadExpr() {
+    if (exprDone) return;
+    exprDone = true;
+    const box = document.getElementById("exprbox");
+    try {
+      const r = await fetch(`/api/expr/${GID}`);
+      if (r.status === 404) {
+        box.innerHTML = '<p class="muted">No expression data for this gene '
+          + '(not covered by the SoyOD atlas).</p>';
+        return;
+      }
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const d = await r.json();
+      box.innerHTML =
+        `<h3 class="sv-t">Tissue bar chart</h3>${barChart(d)}`
+        + `<h3 class="sv-t">Heatmap</h3>${heatRow(d)}`;
+    } catch (e) {
+      exprDone = false;
+      box.innerHTML = `<span style="color:#b33">加载失败: ${e.message}</span>`;
+    }
+  }
+
+  tabBtn.addEventListener("click", loadExpr);
+})();
+</script>
 
 <script>
 (function () {

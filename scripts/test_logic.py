@@ -270,6 +270,33 @@ for ip, blocked in [("10.0.0.5", True), ("10.255.1.1", True),
     assert got == blocked, f"{ip} -> blocked={got} != {blocked}"
 print("  10.* / 172.16-31.* 屏蔽; 192.168 及其余放行 ✓")
 
+print("\n== 表达谱 ==")
+try:
+    n_expr = conn.execute("SELECT COUNT(*) FROM expression").fetchone()[0]
+except Exception:
+    n_expr = 0
+if n_expr:
+    ntis = conn.execute("SELECT COUNT(*) FROM tissues").fetchone()[0]
+    e = app.load_expr(conn, "Glyma.06G078700")
+    assert e and len(e["tissues"]) == ntis
+    peak = max((t for t in e["tissues"] if t["fpkm"]),
+               key=lambda t: t["fpkm"])
+    print(f"  组织 {ntis} 个 / 数值 {n_expr:,} 条")
+    print(f"  oleosin1: peak={peak['fpkm']:.1f} @ {peak['name']} "
+          f"({peak['label']})")
+    assert abs(e["max"] - peak["fpkm"]) < 1e-6
+    assert peak["grp"] == "seed", "oleosin 峰值应在种子 (生物学验证)"
+    # 展示序: root 组在最前
+    assert e["tissues"][0]["grp"] == "root", "首组应为 root"
+    # 无数据基因
+    empty = conn.execute(
+        "SELECT gene_id FROM genes WHERE gene_id NOT IN "
+        "(SELECT DISTINCT gene_id FROM expression) LIMIT 1").fetchone()
+    assert app.load_expr(conn, empty["gene_id"]) is None
+    print(f"  排序/极值/无数据基因处理 ✓")
+else:
+    print("  (expression 未导入，跳过)")
+
 print("\n== BLAST 本地比对 ==")
 try:
     import shutil as _sh
